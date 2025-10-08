@@ -1,4 +1,4 @@
-package github.com.devrafaht.product_scrapper_api.entity;
+package github.com.devrafaht.product_scrapper_api.model;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -11,9 +11,11 @@ import java.math.BigDecimal;
 @Getter @Setter
 public class Product {
     private String title;
-    private BigDecimal price;
-    private double assessment;
-    private int amountOfSales;
+    private BigDecimal originalPrice;
+    private BigDecimal currentPrice;
+    private BigDecimal assessment;
+    private Integer reviewCount;
+    private Integer amountOfSales;
     private String url;
     private String imgUrl;
 }
