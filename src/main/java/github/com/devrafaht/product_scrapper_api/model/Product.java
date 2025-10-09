@@ -18,4 +18,5 @@ public class Product {
     private Integer amountOfSales;
     private String url;
     private String imgUrl;
+    private String marketPlace;
 }

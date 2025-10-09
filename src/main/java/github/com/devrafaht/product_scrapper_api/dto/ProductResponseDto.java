@@ -14,4 +14,5 @@ public class ProductResponseDto {
     private Integer reviewCount;
     private String url;
     private String imgUrl;
+    private String marketPlace;
 }

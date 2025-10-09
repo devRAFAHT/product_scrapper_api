@@ -1,24 +1,19 @@
 package github.com.devrafaht.product_scrapper_api.service.strategy;
 
 import github.com.devrafaht.product_scrapper_api.model.Product;
-import github.com.devrafaht.product_scrapper_api.service.WebDriverFactory;
+import github.com.devrafaht.product_scrapper_api.util.ParsingUtils;
+import github.com.devrafaht.product_scrapper_api.infra.SeleniumPageFetcher;
 import lombok.RequiredArgsConstructor;
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.openqa.selenium.By;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.support.ui.ExpectedConditions;
-import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -27,14 +22,7 @@ import java.util.stream.Collectors;
 public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
 
     private static final String BASE_URL = "https://lista.mercadolivre.com.br/";
-    private final WebDriverFactory webDriverFactory;
-
-    private static final List<String> PROXIES = List.of(
-            "186.251.253.53:31337",
-            "140.238.184.182:3128",
-            "187.95.136.46:5678"
-    );
-    private static final Random RANDOM = new Random();
+    private final SeleniumPageFetcher pageFetcher;
 
     @Override
     public List<Product> scrape(String productName) {
@@ -43,19 +31,22 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
             return Collections.emptyList();
         }
 
-        List<CompletableFuture<Product>> futures = initialProducts.stream()
-                .map(product -> CompletableFuture.supplyAsync(() -> enrichProductWithDetails(product)))
-                .toList();
+//        List<CompletableFuture<Product>> futures = initialProducts.stream()
+//                .map(product -> CompletableFuture.supplyAsync(() -> enrichProductWithDetails(product)))
+//                .toList();
+//
+//        return futures.stream()
+//                .map(CompletableFuture::join)
+//                .collect(Collectors.toList());
 
-        return futures.stream()
-                .map(CompletableFuture::join)
-                .collect(Collectors.toList());
+        return initialProducts;
     }
 
     private List<Product> scrapeSearchPage(String productName) {
         String searchUrl = BASE_URL + productName.replace(" ", "-");
         try {
-            Document document = getPageWithSelenium(searchUrl, "https://www.google.com/");
+            By waitLocator = By.cssSelector("div.ui-search-result__wrapper");
+            Document document = pageFetcher.getPageWithSelenium(searchUrl, "https://www.google.com/", waitLocator);
             Elements productElements = document.select("div.ui-search-result__wrapper");
 
             return productElements.stream()
@@ -70,13 +61,14 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
 
                         try {
                             Product product = new Product();
+                            product.setMarketPlace("Mercado Livre");
                             product.setTitle(titleElement.text());
                             product.setUrl(linkElement.attr("href"));
-                            product.setCurrentPrice(parseBigDecimal(currentPriceElement.text()));
+                            product.setCurrentPrice(ParsingUtils.parseBigDecimal(currentPriceElement.text()));
 
                             Element originalPriceElement = productEl.selectFirst("s.andes-money-amount--previous span.andes-money-amount__fraction");
                             if (originalPriceElement != null) {
-                                product.setOriginalPrice(parseBigDecimal(originalPriceElement.text()));
+                                product.setOriginalPrice(ParsingUtils.parseBigDecimal(originalPriceElement.text()));
                             }
 
                             Element assessmentElement = productEl.selectFirst("span.poly-reviews__rating");
@@ -110,39 +102,27 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
                     .collect(Collectors.toList());
 
         } catch (Exception e) {
+            e.printStackTrace();
             return Collections.emptyList();
         }
     }
 
-    private Product enrichProductWithDetails(Product product) {
-        String searchUrl = BASE_URL + product.getTitle().replace(" ", "-");
-        Document productDetailPage = getPageWithSelenium(product.getUrl(), searchUrl);
-        Element salesElement = productDetailPage.selectFirst("span.ui-pdp-subtitle");
-
-        if (salesElement != null) {
-            Integer salesCount = parseSalesCount(salesElement.text());
-            product.setAmountOfSales(salesCount);
-        }
-
-        return product;
-    }
-
-    private Document getPageWithSelenium(String url, String referer) {
-        String proxy = PROXIES.get(RANDOM.nextInt(PROXIES.size()));
-        WebDriver driver = webDriverFactory.createWebDriver(proxy);
-        try {
-            if (referer != null && !referer.isEmpty()) {
-                driver.get(referer);
-            }
-            driver.get(url);
-            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-            wait.until(ExpectedConditions.presenceOfElementLocated(By.tagName("body")));
-            String pageSource = driver.getPageSource();
-            return Jsoup.parse(pageSource);
-        } finally {
-            driver.quit();
-        }
-    }
+//    private Product enrichProductWithDetails(Product product) {
+//        String searchUrl = BASE_URL + product.getTitle().replace(" ", "-");
+//        try {
+//            By waitLocator = By.cssSelector("span.ui-pdp-subtitle");
+//            Document productDetailPage = pageFetcher.getPageWithSelenium(product.getUrl(), searchUrl, waitLocator);
+//            Element salesElement = productDetailPage.selectFirst("span.ui-pdp-subtitle");
+//
+//            if (salesElement != null) {
+//                Integer salesCount = parseSalesCount(salesElement.text());
+//                product.setAmountOfSales(salesCount);
+//            }
+//        } catch (Exception e) {
+//            System.err.println("Falha ao buscar detalhes para o produto (ML): " + product.getUrl());
+//        }
+//        return product;
+//    }
 
     @Override
     public String getSiteName() {
@@ -164,13 +144,5 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
             System.err.println("Não foi possível extrair o número de vendas do texto: " + text);
             return null;
         }
-    }
-
-    private BigDecimal parseBigDecimal(String text) {
-        if (text == null || text.isEmpty()) {
-            return BigDecimal.ZERO;
-        }
-        String cleanText = text.replaceAll("[^0-9,]", "").replace(",", ".");
-        return cleanText.isEmpty() ? BigDecimal.ZERO : new BigDecimal(cleanText);
     }
 }
