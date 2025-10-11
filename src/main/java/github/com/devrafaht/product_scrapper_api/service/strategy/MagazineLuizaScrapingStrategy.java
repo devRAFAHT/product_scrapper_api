@@ -28,7 +28,9 @@ public class MagazineLuizaScrapingStrategy implements ScrapingStrategy {
 
     @Override
     public List<Product> scrape(String productName) {
-        return scrapeSearchPage(productName);
+        List<Product> products = scrapeSearchPage(productName);
+        log.info("Encontrados {} produtos na página da Magazine Luiza.", products.size());
+        return products;
     }
 
     @Override
@@ -42,8 +44,6 @@ public class MagazineLuizaScrapingStrategy implements ScrapingStrategy {
             By waitLocator = By.cssSelector("ul[data-testid='list'] li");
             Document document = seleniumPageFetcher.getPageWithSelenium(searchUrl, "https://www.google.com/", waitLocator);
             Elements productItems = document.select("ul[data-testid='list'] li");
-
-            log.info("Encontrados {} produtos na página.", productItems.size());
 
             return productItems.stream().map(productEl -> {
                 Element linkElement = productEl.selectFirst("a[data-testid='product-card-container']");

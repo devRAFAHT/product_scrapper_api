@@ -28,10 +28,7 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
 
     @Override
     public List<Product> scrape(String productName) {
-        List<Product> initialProducts = scrapeSearchPage(productName);
-        if (initialProducts.isEmpty()) {
-            return Collections.emptyList();
-        }
+        List<Product> products = scrapeSearchPage(productName);
 
 //        List<CompletableFuture<Product>> futures = initialProducts.stream()
 //                .map(product -> CompletableFuture.supplyAsync(() -> enrichProductWithDetails(product)))
@@ -41,7 +38,8 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
 //                .map(CompletableFuture::join)
 //                .collect(Collectors.toList());
 
-        return initialProducts;
+        log.info("Encontrados {} produtos na página do Mercado Livre.", products.size());
+        return products;
     }
 
     private List<Product> scrapeSearchPage(String productName) {
@@ -51,60 +49,50 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
             Document document = pageFetcher.getPageWithSelenium(searchUrl, "https://www.google.com/", waitLocator);
             Elements productElements = document.select("div.ui-search-result__wrapper");
 
-            log.info("Encontrados {} produtos na página do Mercado Livre.", productElements.size());
-
             return productElements.stream()
                     .map(productEl -> {
-                        Element titleElement = productEl.selectFirst("h2.ui-search-item__title");
-                        Element linkElement = productEl.selectFirst("a.ui-search-link");
-                        Element priceWholeElement = productEl.selectFirst("span.andes-money-amount__fraction");
+                        Element titleElement = productEl.selectFirst("a.poly-component__title");
+                        Element linkElement = productEl.selectFirst("a.poly-component__title");
+                        Element currentPriceElement = productEl.selectFirst(".poly-price__current span.andes-money-amount__fraction");
 
-                        if (titleElement == null || priceWholeElement == null || linkElement == null) {
+                        if (titleElement == null || currentPriceElement == null || linkElement == null) {
                             return null;
                         }
+                        Product product = new Product();
+                        product.setMarketPlace("Mercado Livre");
+                        product.setTitle(titleElement.text());
+                        product.setUrl(linkElement.attr("href"));
 
-                        try {
-                            Product product = new Product();
-                            product.setMarketPlace("Mercado Livre");
-                            product.setTitle(titleElement.text());
-                            product.setUrl(linkElement.attr("href"));
+                        product.setCurrentPrice(ParsingUtils.parseBigDecimal(currentPriceElement.text()));
 
-                            Element priceCentsElement = productEl.selectFirst("span.andes-money-amount__cents");
-                            String priceText = priceWholeElement.text() + (priceCentsElement != null ? "." + priceCentsElement.text() : "");
-                            product.setCurrentPrice(ParsingUtils.parseBigDecimal(priceText));
-
-                            Element originalPriceElement = productEl.selectFirst("s.andes-money-amount span.andes-money-amount__fraction");
-                            if (originalPriceElement != null) {
-                                product.setOriginalPrice(ParsingUtils.parseBigDecimal(originalPriceElement.text()));
-                            }
-
-                            Element assessmentElement = productEl.selectFirst("span.ui-search-reviews__rating-number");
-                            if (assessmentElement != null) {
-                                String ratingText = assessmentElement.text().replace(",", ".");
-                                product.setAssessment(new BigDecimal(ratingText));
-                            }
-
-                            Element reviewsCountElement = productEl.selectFirst("span.ui-search-reviews__amount");
-                            if (reviewsCountElement != null) {
-                                String reviewsCountText = reviewsCountElement.text().replaceAll("[^0-9]", "");
-                                if (!reviewsCountText.isEmpty()) {
-                                    product.setReviewCount(Integer.parseInt(reviewsCountText));
-                                }
-                            }
-
-                            Element imageElement = productEl.selectFirst("img.ui-search-result-image__element");
-                            if (imageElement != null) {
-                                String imageUrl = imageElement.hasAttr("data-src")
-                                        ? imageElement.attr("data-src")
-                                        : imageElement.attr("src");
-                                product.setImgUrl(imageUrl);
-                            }
-
-                            return product;
-                        } catch (Exception e) {
-                            log.error("Erro ao parsear um item de produto do Mercado Livre.", e);
-                            return null;
+                        Element originalPriceElement = productEl.selectFirst("s.andes-money-amount--previous span.andes-money-amount__fraction");
+                        if (originalPriceElement != null) {
+                            product.setOriginalPrice(ParsingUtils.parseBigDecimal(originalPriceElement.text()));
                         }
+
+                        Element assessmentElement = productEl.selectFirst("span.poly-reviews__rating");
+                        if (assessmentElement != null) {
+                            String ratingText = assessmentElement.text().replace(",", ".");
+                            product.setAssessment(new BigDecimal(ratingText));
+                        }
+
+                        Element reviewsCountElement = productEl.selectFirst("span.poly-reviews__total");
+                        if (reviewsCountElement != null) {
+                            String reviewsCountText = reviewsCountElement.text().replaceAll("[^0-9]", "");
+                            if (!reviewsCountText.isEmpty()) {
+                                product.setReviewCount(Integer.parseInt(reviewsCountText));
+                            }
+                        }
+
+                        Element imageElement = productEl.selectFirst("img.poly-component__picture");
+                        if (imageElement != null) {
+                            String imageUrl = imageElement.hasAttr("data-src")
+                                    ? imageElement.attr("data-src")
+                                    : imageElement.attr("src");
+                            product.setImgUrl(imageUrl);
+                        }
+
+                        return product;
                     })
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());

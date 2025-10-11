@@ -29,17 +29,18 @@ public class ProductService {
 
     @Cacheable(value = "products", key = "#name")
     public List<Product> findByName(String name) {
-        String cleanName = name.split("\\?")[0];
 
-        log.info("Executndo scraping para: '{}'", cleanName);
+        log.info("Executndo scraping para: '{}'", name);
         List<Product> allProducts = scrapingStrategies.parallelStream()
                 .flatMap(strategy -> {
                     log.debug("Executando strategy: {}", strategy.getSiteName());
-                    return strategy.scrape(cleanName).stream();
+                    return strategy.scrape(name).stream();
                 })
                 .collect(Collectors.toList());
 
         allProducts.sort(Comparator.comparing(Product::getCurrentPrice));
+
+        log.info("Encontrados {} produtos no total.", allProducts.size());
 
         return allProducts;
     }
