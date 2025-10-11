@@ -16,7 +16,6 @@ public class Product implements Serializable {
     private BigDecimal currentPrice;
     private BigDecimal assessment;
     private Integer reviewCount;
-    private Integer amountOfSales;
     private String url;
     private String imgUrl;
     private String marketPlace;

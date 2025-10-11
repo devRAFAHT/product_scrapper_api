@@ -54,10 +54,14 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
                         Element titleElement = productEl.selectFirst("a.poly-component__title");
                         Element linkElement = productEl.selectFirst("a.poly-component__title");
                         Element currentPriceElement = productEl.selectFirst(".poly-price__current span.andes-money-amount__fraction");
+                        Element assessmentElement = productEl.selectFirst("span.poly-reviews__rating");
+                        Element reviewsCountElement = productEl.selectFirst("span.poly-reviews__total");
 
-                        if (titleElement == null || currentPriceElement == null || linkElement == null) {
+
+                        if (titleElement == null || currentPriceElement == null || linkElement == null || assessmentElement == null || reviewsCountElement == null) {
                             return null;
                         }
+
                         Product product = new Product();
                         product.setMarketPlace("Mercado Livre");
                         product.setTitle(titleElement.text());
@@ -65,23 +69,15 @@ public class MercadoLivreScrapingStrategy implements ScrapingStrategy {
 
                         product.setCurrentPrice(ParsingUtils.parseBigDecimal(currentPriceElement.text()));
 
+                        String ratingText = assessmentElement.text().replace(",", ".");
+                        product.setAssessment(new BigDecimal(ratingText));
+
+                        String reviewsCountText = reviewsCountElement.text().replaceAll("[^0-9]", "");
+                        product.setReviewCount(Integer.parseInt(reviewsCountText));
+
                         Element originalPriceElement = productEl.selectFirst("s.andes-money-amount--previous span.andes-money-amount__fraction");
                         if (originalPriceElement != null) {
                             product.setOriginalPrice(ParsingUtils.parseBigDecimal(originalPriceElement.text()));
-                        }
-
-                        Element assessmentElement = productEl.selectFirst("span.poly-reviews__rating");
-                        if (assessmentElement != null) {
-                            String ratingText = assessmentElement.text().replace(",", ".");
-                            product.setAssessment(new BigDecimal(ratingText));
-                        }
-
-                        Element reviewsCountElement = productEl.selectFirst("span.poly-reviews__total");
-                        if (reviewsCountElement != null) {
-                            String reviewsCountText = reviewsCountElement.text().replaceAll("[^0-9]", "");
-                            if (!reviewsCountText.isEmpty()) {
-                                product.setReviewCount(Integer.parseInt(reviewsCountText));
-                            }
                         }
 
                         Element imageElement = productEl.selectFirst("img.poly-component__picture");

@@ -1,15 +1,16 @@
-package github.com.devrafaht.product_scrapper_api.service;
+package github.com.devrafaht.product_scrapper_api.infra;
 
 import io.github.bonigarcia.wdm.WebDriverManager;
 import org.openqa.selenium.Proxy;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-@Service
+@Component
 public class WebDriverFactory {
 
     public WebDriverFactory() {
@@ -18,7 +19,7 @@ public class WebDriverFactory {
 
     public WebDriver createWebDriver(String proxyAddress) {
         ChromeOptions options = new ChromeOptions();
-        //options.addArguments("--headless");
+        options.addArguments("--headless");
         options.addArguments("--no-sandbox");
         options.addArguments("--disable-dev-shm-usage");
         options.addArguments("--window-size=1920,1080");

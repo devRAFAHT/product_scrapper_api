@@ -10,7 +10,6 @@ public class ProductResponseDto {
     private BigDecimal originalPrice;
     private BigDecimal currentPrice;
     private BigDecimal assessment;
-    private Integer amountOfSales;
     private Integer reviewCount;
     private String url;
     private String imgUrl;

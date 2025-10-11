@@ -1,6 +1,5 @@
 package github.com.devrafaht.product_scrapper_api.infra;
 
-import github.com.devrafaht.product_scrapper_api.service.WebDriverFactory;
 import lombok.RequiredArgsConstructor;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;

@@ -53,8 +53,9 @@ public class MagazineLuizaScrapingStrategy implements ScrapingStrategy {
 
                 Element titleElement = linkElement.selectFirst("h2[data-testid='product-title']");
                 Element currentPriceElement = linkElement.selectFirst("p[data-testid='price-value']");
+                Element reviewElement = linkElement.selectFirst("div[data-testid='review'] span");
 
-                if (titleElement == null || currentPriceElement == null) {
+                if (titleElement == null || currentPriceElement == null || reviewElement == null) {
                     return null;
                 }
 
@@ -70,14 +71,11 @@ public class MagazineLuizaScrapingStrategy implements ScrapingStrategy {
                         product.setOriginalPrice(parseBigDecimal(originalPriceElement.text()));
                     }
 
-                    Element reviewElement = linkElement.selectFirst("div[data-testid='review'] span");
-                    if (reviewElement != null) {
-                        String reviewText = reviewElement.text();
-                        String ratingValue = reviewText.split(" ")[0];
-                        product.setAssessment(new BigDecimal(ratingValue.replace(",", ".")));
-                        String reviewsCountValue = reviewText.substring(reviewText.indexOf('(') + 1, reviewText.indexOf(')'));
-                        product.setReviewCount(Integer.parseInt(reviewsCountValue));
-                    }
+                    String reviewText = reviewElement.text();
+                    String ratingValue = reviewText.split(" ")[0];
+                    product.setAssessment(new BigDecimal(ratingValue.replace(",", ".")));
+                    String reviewsCountValue = reviewText.substring(reviewText.indexOf('(') + 1, reviewText.indexOf(')'));
+                    product.setReviewCount(Integer.parseInt(reviewsCountValue));
 
                     Element imageElement = linkElement.selectFirst("img[data-testid='image']");
                     if (imageElement != null) {

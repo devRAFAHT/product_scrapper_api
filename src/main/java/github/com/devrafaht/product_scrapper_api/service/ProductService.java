@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -19,6 +20,7 @@ public class ProductService {
 
     private final List<ScrapingStrategy> scrapingStrategies;
 
+
     @PostConstruct
     public void init() {
         log.info("Estratégias de scraping carregadas: {}",
@@ -29,20 +31,25 @@ public class ProductService {
 
     @Cacheable(value = "products", key = "#name")
     public List<Product> findByName(String name) {
-
         log.info("Executndo scraping para: '{}'", name);
-        List<Product> allProducts = scrapingStrategies.parallelStream()
+
+        List<Product> products = scrapingStrategies.parallelStream()
                 .flatMap(strategy -> {
                     log.debug("Executando strategy: {}", strategy.getSiteName());
                     return strategy.scrape(name).stream();
                 })
+                .filter(this::isProductValid)
+                .sorted(Comparator.comparing(Product::getCurrentPrice))
                 .collect(Collectors.toList());
 
-        allProducts.sort(Comparator.comparing(Product::getCurrentPrice));
+        log.info("Encontrados {} produtos válidos no total.", products.size());
 
-        log.info("Encontrados {} produtos no total.", allProducts.size());
-
-        return allProducts;
+        return products;
     }
+    private boolean isProductValid(Product product) {
+        boolean hasGoodAssessment = product.getAssessment().compareTo(BigDecimal.valueOf(3.8)) >= 0;
+        boolean hasEnoughReviews = product.getReviewCount() >= 50;
 
+        return hasGoodAssessment && hasEnoughReviews;
+    }
 }
