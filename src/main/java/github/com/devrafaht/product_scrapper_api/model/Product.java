@@ -5,11 +5,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 
 @AllArgsConstructor @NoArgsConstructor
 @Getter @Setter
-public class Product {
+public class Product implements Serializable {
     private String title;
     private BigDecimal originalPrice;
     private BigDecimal currentPrice;

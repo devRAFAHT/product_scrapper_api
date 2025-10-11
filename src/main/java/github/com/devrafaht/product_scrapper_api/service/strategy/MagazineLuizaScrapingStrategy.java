@@ -3,6 +3,7 @@ package github.com.devrafaht.product_scrapper_api.service.strategy;
 import github.com.devrafaht.product_scrapper_api.model.Product;
 import github.com.devrafaht.product_scrapper_api.infra.SeleniumPageFetcher;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
@@ -19,6 +20,7 @@ import static github.com.devrafaht.product_scrapper_api.util.ParsingUtils.parseB
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class MagazineLuizaScrapingStrategy implements ScrapingStrategy {
 
     private static final String BASE_URL = "https://www.magazineluiza.com.br/busca/";
@@ -41,7 +43,7 @@ public class MagazineLuizaScrapingStrategy implements ScrapingStrategy {
             Document document = seleniumPageFetcher.getPageWithSelenium(searchUrl, "https://www.google.com/", waitLocator);
             Elements productItems = document.select("ul[data-testid='list'] li");
 
-            System.out.println("Encontrados " + productItems.size() + " produtos na página.");
+            log.info("Encontrados {} produtos na página.", productItems.size());
 
             return productItems.stream().map(productEl -> {
                 Element linkElement = productEl.selectFirst("a[data-testid='product-card-container']");
@@ -84,14 +86,14 @@ public class MagazineLuizaScrapingStrategy implements ScrapingStrategy {
 
                     return product;
                 } catch (Exception e) {
+                    log.error("Erro ao parsear um item de produto do Magazine Luiza.", e);
                     return null;
                 }
             }).filter(Objects::nonNull).collect(Collectors.toList());
 
         } catch (Exception e) {
+            log.error("Erro fatal ao carregar ou fazer scraping na URL do Magazine Luiza: {}", searchUrl, e);
             return Collections.emptyList();
         }
     }
-
 }
-
